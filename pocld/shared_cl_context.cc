@@ -815,6 +815,20 @@ SharedCLContext::SharedCLContext(cl::Platform *p, unsigned pid,
          side. Disable the multiregion meanwhile. */
     }
   } while (true);
+
+  if (SVMRegions.size() > 0) {
+    // The client mmap()s its SVM pool at the advertised start address, which
+    // must be page-aligned for the host and device addresses to match.
+    size_t PageSize = (size_t)sysconf(_SC_PAGESIZE);
+    size_t AlignedStart =
+        ((size_t)SVMRegionsStartAddress + PageSize - 1) & ~(PageSize - 1);
+    if (AlignedStart < (size_t)SVMRegionsEndAddress) {
+      POCL_MSG_PRINT_MEMORY("Advertising page-aligned SVM pool start %p "
+                            "(region starts at %p).\n",
+                            (void *)AlignedStart, SVMRegionsStartAddress);
+      SVMRegionsStartAddress = (void *)AlignedStart;
+    }
+  }
 }
 
 SharedCLContext::~SharedCLContext() {
